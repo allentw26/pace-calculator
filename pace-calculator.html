@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>專業馬拉松配速計算器 Pro</title>
+    <style>
+        :root {
+            --primary: #3b82f6;
+            --primary-dark: #2563eb;
+            --bg: #f3f4f6;
+            --card: #ffffff;
+            --text-main: #1f2937;
+            --text-sub: #6b7280;
+            --accent: #10b981; /* Green for splits */
+            --border: #e5e7eb;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text-main);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            background-color: var(--card);
+            padding: 0; /* Reset padding for header image style */
+            border-radius: 16px;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            width: 100%;
+            overflow: hidden;
+        }
+
+        .header-section {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        h1 { margin: 0; font-size: 1.5rem; }
+        .subtitle { opacity: 0.9; font-size: 0.875rem; margin-top: 5px; }
+
+        /* Tabs */
+        .tabs {
+            display: flex;
+            background: #f9fafb;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 1rem;
+            border: none;
+            background: transparent;
+            font-weight: 600;
+            color: var(--text-sub);
+            cursor: pointer;
+            transition: all 0.2s;
+            border-bottom: 3px solid transparent;
+        }
+
+        .tab-btn.active {
+            color: var(--primary);
+            border-bottom-color: var(--primary);
+            background: white;
+        }
+
+        .panel-content {
+            padding: 2rem;
+            display: none;
+        }
+        .panel-content.active { display: block; }
+
+        /* Input Groups */
+        .input-row {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1rem;
+        }
+
+        .input-wrapper { flex: 1; position: relative; }
+        .input-wrapper label { display: block; font-size: 0.75rem; color: var(--text-sub); margin-bottom: 4px; text-align: center; }
+
+        input[type="number"] {
+            width: 100%;
+            padding: 12px;
+            font-size: 1.5rem;
+            text-align: center;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            outline: none;
+            font-weight: bold;
+            color: var(--text-main);
+            box-sizing: border-box;
+            -moz-appearance: textfield;
+        }
+        input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+        input[type="number"]:focus { border-color: var(--primary); }
+
+        select {
+            width: 100%;
+            padding: 12px;
+            font-size: 1rem;
+            border: 2px solid var(--border);
+            border-radius: 8px;
+            background: white;
+        }
+
+        /* Result Cards */
+        .results-section {
+            padding: 0 2rem 2rem 2rem;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+        }
+
+        @media (max-width: 500px) {
+            .results-section { grid-template-columns: 1fr; }
+        }
+
+        .result-card {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+            text-align: center;
+        }
+        
+        .result-card.highlight {
+            background: #eff6ff;
+            border-color: var(--primary);
+        }
+
+        .result-time {
+            font-size: 1.5rem;
+            font-weight: 800;
+            color: var(--text-main);
+            font-variant-numeric: tabular-nums;
+        }
+        .result-label { font-size: 0.75rem; color: var(--text-sub); text-transform: uppercase; font-weight: bold; }
+
+        /* Split Table */
+        .splits-container {
+            padding: 0 2rem 2rem 2rem;
+        }
+        
+        .toggle-splits {
+            width: 100%;
+            padding: 10px;
+            background: #f3f4f6;
+            border: none;
+            border-radius: 8px;
+            color: var(--text-sub);
+            font-weight: 600;
+            cursor: pointer;
+            margin-bottom: 10px;
+        }
+
+        table.splits-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+        }
+
+        .splits-table th { text-align: left; color: var(--text-sub); padding: 8px; border-bottom: 2px solid var(--border); }
+        .splits-table td { padding: 8px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+        
+        .row-milestone { background-color: #ecfdf5; font-weight: bold; color: #065f46; } /* Highlight Half/Full */
+        
+        /* Slider */
+        input[type="range"] { width: 100%; accent-color: var(--primary); cursor: pointer; margin-top: 10px;}
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <div class="header-section">
+            <h1>🏃 配速大師 Pro</h1>
+            <p class="subtitle">雙向計算：配速推算 & 目標反推</p>
+        </div>
+
+        <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('pace')">配速推算</button>
+            <button class="tab-btn" onclick="switchTab('target')">完賽目標 (反推)</button>
+        </div>
+
+        <div id="panel-pace" class="panel-content active">
+            <div class="input-row">
+                <div class="input-wrapper">
+                    <label>分 (Min)</label>
+                    <input type="number" id="pMin" value="5" oninput="calcFromPace()">
+                </div>
+                <div style="font-weight:bold; margin-top: 15px;">:</div>
+                <div class="input-wrapper">
+                    <label>秒 (Sec)</label>
+                    <input type="number" id="pSec" value="30" oninput="calcFromPace()">
+                </div>
+            </div>
+            <input type="range" id="paceSlider" min="120" max="600" value="330" oninput="handleSlider()">
+            <div style="text-align: center; font-size: 0.8rem; color: #6b7280; margin-top: 5px;">拖動調整配速</div>
+        </div>
+
+        <div id="panel-target" class="panel-content">
+            <div class="input-row">
+                <div class="input-wrapper" style="flex: 2;">
+                    <label>目標賽事</label>
+                    <select id="targetDist" onchange="calcFromTarget()">
+                        <option value="42.195">全程馬拉松 (42K)</option>
+                        <option value="21.0975">半程馬拉松 (21K)</option>
+                    </select>
+                </div>
+            </div>
+            <div class="input-row">
+                <div class="input-wrapper">
+                    <label>時</label>
+                    <input type="number" id="tHour" value="4" oninput="calcFromTarget()">
+                </div>
+                <div class="input-wrapper">
+                    <label>分</label>
+                    <input type="number" id="tMin" value="0" oninput="calcFromTarget()">
+                </div>
+                <div class="input-wrapper">
+                    <label>秒</label>
+                    <input type="number" id="tSec" value="0" oninput="calcFromTarget()">
+                </div>
+            </div>
+            <p style="text-align: center; font-size: 0.875rem; color: var(--primary);">
+                反推所需配速: <strong id="reqPaceDisplay">--:--</strong> /km
+            </p>
+        </div>
+
+        <div class="results-section">
+            <div class="result-card">
+                <div class="result-label">半馬完賽時間</div>
+                <div class="result-time" id="resHalf">--:--:--</div>
+            </div>
+            <div class="result-card highlight">
+                <div class="result-label">全馬完賽時間</div>
+                <div class="result-time" id="resFull">--:--:--</div>
+            </div>
+        </div>
+
+        <div class="splits-container">
+            <button class="toggle-splits" onclick="toggleSplits()">查看每 5 公里分段計時 ▼</button>
+            <div id="splitsWrapper" style="display:none;">
+                <table class="splits-table">
+                    <thead>
+                        <tr>
+                            <th>距離</th>
+                            <th>累積時間</th>
+                            <th>單圈預估(5k)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="splitsBody">
+                        </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Constants ---
+        const DIST_HALF = 21.0975;
+        const DIST_FULL = 42.195;
+
+        // --- State ---
+        // We use seconds per km as the single source of truth
+        let currentPaceSec = 330; // default 5:30
+
+        // --- Elements ---
+        const els = {
+            pMin: document.getElementById('pMin'),
+            pSec: document.getElementById('pSec'),
+            slider: document.getElementById('paceSlider'),
+            tDist: document.getElementById('targetDist'),
+            tHour: document.getElementById('tHour'),
+            tMin: document.getElementById('tMin'),
+            tSec: document.getElementById('tSec'),
+            resHalf: document.getElementById('resHalf'),
+            resFull: document.getElementById('resFull'),
+            reqPace: document.getElementById('reqPaceDisplay'),
+            splitsBody: document.getElementById('splitsBody'),
+            splitsWrapper: document.getElementById('splitsWrapper')
+        };
+
+        // --- Utilities ---
+        function formatTime(totalSec) {
+            const h = Math.floor(totalSec / 3600);
+            const m = Math.floor((totalSec % 3600) / 60);
+            const s = Math.floor(totalSec % 60);
+            return `${h.toString().padStart(2,'0')}:${m.toString().padStart(2,'0')}:${s.toString().padStart(2,'0')}`;
+        }
+
+        function formatPace(totalSec) {
+            const m = Math.floor(totalSec / 60);
+            const s = Math.floor(totalSec % 60);
+            return `${m}'${s.toString().padStart(2,'0')}"`;
+        }
+
+        // --- Core Logic ---
+
+        // 1. Calculate from Pace Inputs (Tab 1)
+        function calcFromPace() {
+            const min = parseInt(els.pMin.value) || 0;
+            const sec = parseInt(els.pSec.value) || 0;
+            currentPaceSec = (min * 60) + sec;
+            
+            // Sync UI
+            els.slider.value = currentPaceSec;
+            updateUI();
+        }
+
+        // 2. Calculate from Slider (Tab 1)
+        function handleSlider() {
+            currentPaceSec = parseInt(els.slider.value);
+            // Sync Inputs
+            els.pMin.value = Math.floor(currentPaceSec / 60);
+            els.pSec.value = Math.floor(currentPaceSec % 60);
+            updateUI();
+        }
+
+        // 3. Calculate from Target Time (Tab 2)
+        function calcFromTarget() {
+            const h = parseInt(els.tHour.value) || 0;
+            const m = parseInt(els.tMin.value) || 0;
+            const s = parseInt(els.tSec.value) || 0;
+            
+            const totalTargetSec = (h * 3600) + (m * 60) + s;
+            const distance = parseFloat(els.tDist.value);
+            
+            if (totalTargetSec > 0) {
+                currentPaceSec = totalTargetSec / distance;
+                
+                // Update the "Required Pace" display in Tab 2
+                els.reqPace.textContent = formatPace(currentPaceSec);
+                
+                // Sync Tab 1 inputs quietly so if user switches back, it's updated
+                els.pMin.value = Math.floor(currentPaceSec / 60);
+                els.pSec.value = Math.floor(currentPaceSec % 60);
+                els.slider.value = currentPaceSec;
+                
+                updateResultsOnly(); // Update result cards
+                renderSplits();      // Update table
+            }
+        }
+
+        // --- Update UI ---
+        function updateUI() {
+            updateResultsOnly();
+            renderSplits();
+            // Also update the "Required Pace" text in Tab 2 just in case
+            els.reqPace.textContent = formatPace(currentPaceSec);
+        }
+
+        function updateResultsOnly() {
+            els.resHalf.textContent = formatTime(currentPaceSec * DIST_HALF);
+            els.resFull.textContent = formatTime(currentPaceSec * DIST_FULL);
+        }
+
+        function renderSplits() {
+            els.splitsBody.innerHTML = '';
+            
+            // Checkpoints: 5k, 10k... until Full
+            const points = [5, 10, 15, 20, 21.0975, 25, 30, 35, 40, 42.195];
+            let previousTime = 0;
+
+            points.forEach(km => {
+                const totalTime = km * currentPaceSec;
+                const splitTime = totalTime - previousTime; // Time for this segment
+                
+                const tr = document.createElement('tr');
+                
+                // Highlight Half and Full
+                let label = `${km} km`;
+                if (km === 21.0975) {
+                    label = '半馬 (21.1K)';
+                    tr.className = 'row-milestone';
+                } else if (km === 42.195) {
+                    label = '全馬 (42.2K)';
+                    tr.className = 'row-milestone';
+                }
+
+                // 5k split estimate (purely based on pace, not previous accumulated)
+                // For milestone rows, we don't strictly show "5k split", maybe just dash or calculated
+                let lapText = formatTime(currentPaceSec * 5); 
+                if (km === 21.0975 || km === 42.195) lapText = "-"; // Irregular distance
+
+                tr.innerHTML = `
+                    <td>${label}</td>
+                    <td style="font-weight:bold">${formatTime(totalTime)}</td>
+                    <td style="color:#6b7280">${lapText}</td>
+                `;
+                els.splitsBody.appendChild(tr);
+                
+                // Only update previous time for regular 5k intervals to make split math correct if needed
+                // But for simple "Pace * 5", we just use constant pace.
+            });
+        }
+
+        // --- View Logic ---
+        function switchTab(tab) {
+            // Hide all panels
+            document.querySelectorAll('.panel-content').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+
+            // Show selected
+            document.getElementById(`panel-${tab}`).classList.add('active');
+            // Find button (simple way)
+            const btnIndex = tab === 'pace' ? 0 : 1;
+            document.querySelectorAll('.tab-btn')[btnIndex].classList.add('active');
+        }
+
+        function toggleSplits() {
+            const isHidden = els.splitsWrapper.style.display === 'none';
+            els.splitsWrapper.style.display = isHidden ? 'block' : 'none';
+        }
+
+        // Init
+        calcFromPace();
+
+    </script>
+</body>
+</html>
